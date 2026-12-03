@@ -56,18 +56,22 @@ void Decoder::close()
         m_vb->interrupt();
     }
 
+    QMutexLocker locker(&m_codecCtxMutex);
     if (!m_codecCtx) {
         return;
     }
     if (m_isCodecCtxOpen) {
         avcodec_close(m_codecCtx);
+        m_isCodecCtxOpen = false;
     }
     avcodec_free_context(&m_codecCtx);
+    m_codecCtx = Q_NULLPTR;
 }
 
 void Decoder::onVideoSessionChanged(const QSize &size)
 {
     Q_UNUSED(size);
+    QMutexLocker locker(&m_codecCtxMutex);
     if (m_codecCtx) {
         avcodec_flush_buffers(m_codecCtx);
     }
@@ -95,6 +99,8 @@ void Decoder::setFpsLogEnabled(bool enabled)
 
 bool Decoder::push(const AVPacket *packet)
 {
+    // 与 close() 互斥：整个解码调用期间持有锁，防止 ctx 被并发释放
+    QMutexLocker locker(&m_codecCtxMutex);
     if (!m_codecCtx || !m_vb) {
         return false;
     }

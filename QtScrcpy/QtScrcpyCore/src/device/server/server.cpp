@@ -37,24 +37,39 @@ Server::Server(QObject *parent) : QObject(parent)
             if (!m_videoSocket->isValid() || !readInfo(m_videoSocket, m_deviceName, m_deviceSize)) {
                 // 读取设备信息失败：走统一重试，而不是直接宣告失败
                 retryStart("read device info failed");
+                return;
             }
+            tryFinishStart();
         } else {
             m_controlSocket = tmp;
             if (m_controlSocket && m_controlSocket->isValid()) {
-                // we don't need the server socket anymore
-                // 仅 m_videoSocket 即可
-                m_serverSocket.close();
-                // we don't need the adb tunnel anymore
-                disableTunnelReverse();
-                m_tunnelEnabled = false;
-                m_sessionActive = true;
-                emit serverStarted(true, m_deviceName, m_deviceSize);
+                // 重连风暴下控制 socket 可能先于视频 socket 到达，
+                // 这里不立即宣告成功，等视频 socket 就绪后统一收尾
+                tryFinishStart();
             } else {
                 retryStart("invalid control socket");
             }
             stopAcceptTimeoutTimer();
         }
     });
+}
+
+void Server::tryFinishStart()
+{
+    if (!m_videoSocket || !m_controlSocket || !m_controlSocket->isValid()) {
+        // 任一端未就绪：等待后续连接事件，绝不带空视频 socket 宣告成功
+        // （否则 Device 侧 installVideoSocket(nullptr)->moveToThread 会直接崩溃）
+        return;
+    }
+    // we don't need the server socket anymore
+    // 仅 m_videoSocket 即可
+    m_serverSocket.close();
+    // we don't need the adb tunnel anymore
+    disableTunnelReverse();
+    m_tunnelEnabled = false;
+    m_sessionActive = true;
+    stopAcceptTimeoutTimer();
+    emit serverStarted(true, m_deviceName, m_deviceSize);
 }
 
 Server::~Server() {}

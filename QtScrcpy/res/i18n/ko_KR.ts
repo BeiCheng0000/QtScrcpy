@@ -771,6 +771,14 @@
         <source>unlimited</source>
         <translation>무제한</translation>
     </message>
+    <message>
+        <source>未获取到 %1 的无线地址：设备未开启无线调试（或不在 tcpip 模式）</source>
+        <translation>%1의 무선 주소를 가져오지 못했습니다: 무선 디버깅이 꺼져 있거나 tcpip 모드가 아닙니다</translation>
+    </message>
+    <message>
+        <source>已获取 %1 的无线地址 %2:%3</source>
+        <translation>%1의 무선 주소 %2:%3을(를) 가져왔습니다</translation>
+    </message>
 </context>
 <context>
     <name>FileManagerWindow</name>

@@ -129,6 +129,8 @@ private:
     quint16 wirelessConnectPort() const;
     void applyWirelessTargetToUi(const QString &ip, quint16 connectPort, quint16 pairPort);
     void updateWirelessControls();
+    // 选中设备后自动获取可连接的无线 ip:port 并填入无线输入框
+    void autoFillWirelessAddr(const QString &serial);
 
     void showPortEditMenu(const QPoint &pos);
     void syncPresetLevelToUi();
@@ -200,6 +202,7 @@ private:
     int m_prevMaxSizeIndex = 0;
     QPointer<PresetConfigDialog> m_presetDialog;
     QPushButton *m_fileManagerBtn = nullptr;
+    int m_wirelessAddrGen = 0; // 自动取无线地址的请求序号：切换设备后丢弃过期结果
     // 每台设备一个独立文件管理窗口
     QMap<QString, QPointer<FileManagerWindow>> m_fileWindows;
 };

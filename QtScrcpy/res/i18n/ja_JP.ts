@@ -771,6 +771,14 @@
         <source>unlimited</source>
         <translation>無制限</translation>
     </message>
+    <message>
+        <source>未获取到 %1 的无线地址：设备未开启无线调试（或不在 tcpip 模式）</source>
+        <translation>%1 の無線アドレスを取得できませんでした：無線デバッグが無効（または tcpip モードではありません）</translation>
+    </message>
+    <message>
+        <source>已获取 %1 的无线地址 %2:%3</source>
+        <translation>%1 の無線アドレス %2:%3 を取得しました</translation>
+    </message>
 </context>
 <context>
     <name>FileManagerWindow</name>

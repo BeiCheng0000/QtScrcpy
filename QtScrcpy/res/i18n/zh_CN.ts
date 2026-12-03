@@ -771,6 +771,14 @@
         <source>unlimited</source>
         <translation>不限</translation>
     </message>
+    <message>
+        <source>未获取到 %1 的无线地址：设备未开启无线调试（或不在 tcpip 模式）</source>
+        <translation>未获取到 %1 的无线地址：设备未开启无线调试（或不在 tcpip 模式）</translation>
+    </message>
+    <message>
+        <source>已获取 %1 的无线地址 %2:%3</source>
+        <translation>已获取 %1 的无线地址 %2:%3</translation>
+    </message>
 </context>
 <context>
     <name>FileManagerWindow</name>

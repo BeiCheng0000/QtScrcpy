@@ -104,6 +104,9 @@ private:
     // 启动失败后的统一重试入口：清理现场 -> 清理设备端残留 server -> 重新走启动流程；
     // 重试次数用尽才 emit serverStarted(false)
     void retryStart(const QString &reason);
+    // 视频/控制两端 socket 都就绪后才收尾并 emit serverStarted(true)；
+    // 任一端缺失则等待后续连接事件，绝不带空视频 socket 宣告成功
+    void tryFinishStart();
     // 清理设备端残留的 scrcpy server 进程（上次异常退出可能留下僵尸进程占住显示）
     void killStaleServer();
 

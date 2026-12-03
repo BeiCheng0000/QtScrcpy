@@ -70,6 +70,11 @@ void Demuxer::deInit()
 
 void Demuxer::installVideoSocket(VideoSocket *videoSocket)
 {
+    // 防御：空 socket 不进线程（调用方异常路径可能传 null），否则 moveToThread 直接崩溃
+    if (!videoSocket) {
+        qWarning("installVideoSocket: null video socket, ignore");
+        return;
+    }
     videoSocket->moveToThread(this);
     m_videoSocket = videoSocket;
 }
