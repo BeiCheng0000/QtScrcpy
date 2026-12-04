@@ -772,8 +772,24 @@
         <translation>무제한</translation>
     </message>
     <message>
-        <source>未获取到 %1 的无线地址：设备未开启无线调试（或不在 tcpip 模式）</source>
-        <translation>%1의 무선 주소를 가져오지 못했습니다: 무선 디버깅이 꺼져 있거나 tcpip 모드가 아닙니다</translation>
+        <source>无线设备 %1：已清空无线地址输入框</source>
+        <translation>무선 기기 %1: 무선 주소 입력란을 지웠습니다</translation>
+    </message>
+    <message>
+        <source>未获取到 %1 的无线地址，正在尝试开启无线调试…</source>
+        <translation>%1의 무선 주소를 가져오지 못했습니다. 무선 디버깅을 켜는 중입니다…</translation>
+    </message>
+    <message>
+        <source>无法开启 %1 的无线调试，已清空无线地址输入框</source>
+        <translation>%1의 무선 디버깅을 켤 수 없습니다. 무선 주소 입력란을 지웠습니다</translation>
+    </message>
+    <message>
+        <source>已开启 %1 的无线调试，正在重新获取无线地址…</source>
+        <translation>%1의 무선 디버깅을 켰습니다. 무선 주소를 다시 가져오는 중입니다…</translation>
+    </message>
+    <message>
+        <source>未获取到 %1 的无线地址，已清空输入框</source>
+        <translation>%1의 무선 주소를 가져오지 못했습니다. 입력란을 지웠습니다</translation>
     </message>
     <message>
         <source>已获取 %1 的无线地址 %2:%3</source>

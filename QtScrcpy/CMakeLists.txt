@@ -200,6 +200,8 @@ set(QC_UI_SOURCES
     ui/apkinstalldialog.cpp
     ui/apkmanagerwindow.h
     ui/apkmanagerwindow.cpp
+    ui/apkparser.h
+    ui/apkparser.cpp
     ui/deviceloggrabber.h
     ui/deviceloggrabber.cpp
     ui/groupcontrolwidget.h
@@ -333,6 +335,11 @@ target_include_directories(${PROJECT_NAME} PRIVATE uibase)
 target_include_directories(${PROJECT_NAME} PRIVATE ui)
 target_include_directories(${PROJECT_NAME} PRIVATE render)
 target_include_directories(${PROJECT_NAME} PRIVATE recorder)
+if (QT_DESIRED_VERSION MATCHES 5)
+    target_include_directories(${PROJECT_NAME} PRIVATE ${Qt5Gui_PRIVATE_INCLUDE_DIRS})
+else()
+    target_include_directories(${PROJECT_NAME} PRIVATE ${Qt6Gui_PRIVATE_INCLUDE_DIRS})
+endif()
 
 # output dir
 # https://cmake.org/cmake/help/latest/prop_gbl/GENERATOR_IS_MULTI_CONFIG.html

@@ -31,5 +31,6 @@
         <file>i18n/qt_zh_CN.qm</file>
         <file>image/tray/logo.png</file>
         <file>image/mousetrack/glove.png</file>
+        <file>pmnames.dex</file>
     </qresource>
 </RCC>

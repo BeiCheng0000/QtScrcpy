@@ -23,6 +23,7 @@
 #include <QSet>
 #include <QStandardPaths>
 #include <QStyledItemDelegate>
+#include <QSignalBlocker>
 #include <QSpinBox>
 #include <QTabWidget>
 #include <QTime>
@@ -164,11 +165,28 @@ Dialog::Dialog(QWidget *parent) : QWidget(parent), ui(new Ui::Widget)
             //log = m_adb.getStdOut();
             if (args.contains("devices")) {
                 QStringList devices = m_adb.getDevicesSerialFromStdOut();
-                ui->serialBox->clear();
-                ui->connectedPhoneList->clear();
-                for (auto &item : devices) {
-                    ui->serialBox->addItem(item);
-                    ui->connectedPhoneList->addItem(Config::getInstance().getNickName(item) + "-" + item);
+                // 定时器每 5 秒刷新一次设备列表，clear()+addItem() 会反复触发
+                // currentIndexChanged，进而反复发 shell 查询无线 ip/port（无意义轮询）。
+                // 这里屏蔽信号、保留原选中项；只有选中设备真正变化时才补取一次地址。
+                const QString prevSerial = ui->serialBox->currentText().trimmed();
+                {
+                    QSignalBlocker blocker(ui->serialBox);
+                    ui->serialBox->clear();
+                    ui->connectedPhoneList->clear();
+                    for (auto &item : devices) {
+                        ui->serialBox->addItem(item);
+                        ui->connectedPhoneList->addItem(Config::getInstance().getNickName(item) + "-" + item);
+                    }
+                    const int restored = ui->serialBox->findText(prevSerial);
+                    ui->serialBox->setCurrentIndex(restored >= 0 ? restored : (ui->serialBox->count() > 0 ? 0 : -1));
+                }
+                const QString currentSerial = ui->serialBox->currentText().trimmed();
+                ui->userNameEdt->setText(Config::getInstance().getNickName(currentSerial));
+                if (currentSerial.isEmpty()) {
+                    m_lastWirelessAddrSerial.clear();
+                } else if (currentSerial != m_lastWirelessAddrSerial) {
+                    m_lastWirelessAddrSerial = currentSerial;
+                    autoFillWirelessAddr(currentSerial);
                 }
             } else if (args.contains("show") && args.contains("wlan0")) {
                 QString ip = m_adb.getDeviceIPFromStdOut();
@@ -220,13 +238,21 @@ Dialog::Dialog(QWidget *parent) : QWidget(parent), ui(new Ui::Widget)
     connect(&qsc::IDeviceManage::getInstance(), &qsc::IDeviceManage::deviceConnected, this, &Dialog::onDeviceConnected);
     connect(&qsc::IDeviceManage::getInstance(), &qsc::IDeviceManage::deviceDisconnected, this, &Dialog::onDeviceDisconnected);
 
-    // 主页单击选中设备 = 选中 serialBox 同行设备，联动触发自动获取无线地址
-    // （直接按行取 serial 调用，重复点击同一设备也能重新填充）
+    // 主页单击选中设备 = 选中 serialBox 同行设备，并只取一次无线地址。
+    // 手动屏蔽信号避免 setCurrentIndex + 直接调用重复发两次 adb shell。
     connect(ui->connectedPhoneList, &QListWidget::itemClicked, this, [this](QListWidgetItem *) {
         const int row = ui->connectedPhoneList->currentRow();
         if (row >= 0 && row < ui->serialBox->count()) {
-            ui->serialBox->setCurrentIndex(row);
-            autoFillWirelessAddr(ui->serialBox->itemText(row));
+            const QString serial = ui->serialBox->itemText(row).trimmed();
+            if (ui->serialBox->currentIndex() != row) {
+                QSignalBlocker blocker(ui->serialBox);
+                ui->serialBox->setCurrentIndex(row);
+                ui->userNameEdt->setText(Config::getInstance().getNickName(serial));
+            }
+            if (!serial.isEmpty()) {
+                m_lastWirelessAddrSerial = serial;
+                autoFillWirelessAddr(serial);
+            }
         }
     });
 }
@@ -1956,69 +1982,84 @@ void Dialog::applyWirelessTargetToUi(const QString &ip, quint16 connectPort, qui
     }
 }
 
+void Dialog::clearWirelessAddrInputs()
+{
+    ui->deviceIpEdt->setCurrentText(QString());
+    ui->devicePortEdt->setCurrentText(QString());
+}
+
 void Dialog::autoFillWirelessAddr(const QString &serial)
 {
     const QString s = serial.trimmed();
+    const int gen = ++m_wirelessAddrGen; // 让上一次设备/上一次探测的回调全部失效
+
     if (s.isEmpty()) {
+        clearWirelessAddrInputs();
         return;
     }
-    // 无线连接中的设备 serial 本身就是 ip:port，直接拆开回填
-    if (s.contains(QLatin1Char(':'))) {
-        const int pos = s.lastIndexOf(QLatin1Char(':'));
-        ui->deviceIpEdt->setCurrentText(s.left(pos));
-        ui->devicePortEdt->setCurrentText(s.mid(pos + 1));
+    // 无线设备本身已经是 ip:port：按用户要求不探测、不回填，直接清空输入框。
+    if (Dialog::isWirelessDeviceSerial(s)) {
+        clearWirelessAddrInputs();
+        outLog(tr("无线设备 %1：已清空无线地址输入框").arg(s), false);
         return;
     }
-    // USB 设备：一次 shell 同时取无线调试端口（service.adb.tls.port）、
-    // tcpip 端口（service.adb.tcp.port）与 wlan0 IPv4 地址
-    const int gen = ++m_wirelessAddrGen;
+
+    clearWirelessAddrInputs();
+    probeUsbWirelessAddr(s, gen, true);
+}
+
+void Dialog::probeUsbWirelessAddr(const QString &serial, int gen, bool allowEnable)
+{
+    // USB 设备：一次 shell 同时取无线调试开关、无线调试端口（service.adb.tls.port）
+    // 与 wlan0 IPv4 地址。开关必须为 1，且端口必须有效，陈旧的 tcpip 端口不再兜底。
     QStringList adbArgs;
     adbArgs << QStringLiteral("shell")
-            << QStringLiteral("getprop service.adb.tls.port; echo __TLS__; getprop service.adb.tcp.port; echo __TCP__; ip -f inet addr show wlan0");
-    m_adb.executeWithTimeout(s, adbArgs, 8000,
-                             [this, gen, s](bool ok, bool timedOut, const QString &out) {
+            << QStringLiteral("settings get global adb_wifi_enabled; echo __ENABLED__; getprop service.adb.tls.port; echo __TLS__; ip -f inet addr show wlan0");
+    m_adb.executeWithTimeout(serial, adbArgs, 8000,
+                             [this, serial, gen, allowEnable](bool ok, bool timedOut, const QString &out) {
         if (gen != m_wirelessAddrGen) {
             return; // 已切换到其他设备，丢弃过期结果
         }
-        if (!ok || timedOut) {
+        const Dialog::WirelessProbeResult addr = Dialog::parseWirelessProbeOutput(out);
+        if (ok && !timedOut && addr.enabled && !addr.ip.isEmpty() && !addr.port.isEmpty()) {
+            ui->deviceIpEdt->setCurrentText(addr.ip);
+            ui->devicePortEdt->setCurrentText(addr.port);
+            outLog(tr("已获取 %1 的无线地址 %2:%3").arg(serial).arg(addr.ip).arg(addr.port), false);
             return;
         }
-        QString text = out;
-        text.remove(QLatin1Char('\r'));
-        static const QString tlsMark = QStringLiteral("__TLS__");
-        static const QString tcpMark = QStringLiteral("__TCP__");
-        const int tlsPos = text.indexOf(tlsMark);
-        const int tcpPos = text.indexOf(tcpMark);
-        if (tlsPos < 0 || tcpPos < 0) {
+
+        if (!allowEnable) {
+            clearWirelessAddrInputs();
+            outLog(tr("未获取到 %1 的无线地址，已清空输入框").arg(serial), false);
             return;
         }
-        const QString tlsPort = text.left(tlsPos).trimmed();
-        const QString tcpPort = text.mid(tlsPos + tlsMark.size(), tcpPos - tlsPos - tlsMark.size()).trimmed();
-        const QString ipPart = text.mid(tcpPos + tcpMark.size());
-        // 优先无线调试端口（Android 11+「无线调试」开启即有），其次 tcpip 模式端口
-        QString portStr;
-        if (tlsPort.toInt() > 0) {
-            portStr = tlsPort;
-        } else if (tcpPort.toInt() > 0) {
-            portStr = tcpPort;
-        }
-        QString ip;
-        static const QRegularExpression rx(QStringLiteral("inet (\\d+\\.\\d+\\.\\d+\\.\\d+)"));
-        QRegularExpressionMatchIterator it = rx.globalMatch(ipPart);
-        while (it.hasNext()) {
-            const QString cand = it.next().captured(1);
-            if (cand != QLatin1String("127.0.0.1")) {
-                ip = cand;
-                break;
+
+        // 第一次没拿到：主动打开无线调试，再查一次。
+        outLog(tr("未获取到 %1 的无线地址，正在尝试开启无线调试…").arg(serial), false);
+        QStringList enableArgs;
+        enableArgs << QStringLiteral("shell") << QStringLiteral("settings put global adb_wifi_enabled 1");
+        m_adb.executeWithTimeout(serial, enableArgs, 8000,
+                                 [this, serial, gen](bool enableOk, bool enableTimedOut, const QString &) {
+            if (gen != m_wirelessAddrGen) {
+                return;
             }
-        }
-        if (portStr.isEmpty() || ip.isEmpty()) {
-            outLog(tr("未获取到 %1 的无线地址：设备未开启无线调试（或不在 tcpip 模式）").arg(s), false);
-            return;
-        }
-        ui->deviceIpEdt->setCurrentText(ip);
-        ui->devicePortEdt->setCurrentText(portStr);
-        outLog(tr("已获取 %1 的无线地址 %2:%3").arg(s).arg(ip).arg(portStr), false);
+            if (enableTimedOut) {
+                clearWirelessAddrInputs();
+                outLog(tr("无法开启 %1 的无线调试，已清空无线地址输入框").arg(serial), false);
+                return;
+            }
+            // 不依赖开启命令的退出码：部分 ROM 会返回非 0 但设置已写入。
+            // 最终以第二轮探测是否拿到有效无线调试地址为准。
+            if (enableOk) {
+                outLog(tr("已开启 %1 的无线调试，正在重新获取无线地址…").arg(serial), false);
+            }
+            // 给系统一点时间刷新 getprop，再执行第二轮探测。
+            QTimer::singleShot(1000, this, [this, serial, gen]() {
+                if (gen == m_wirelessAddrGen) {
+                    probeUsbWirelessAddr(serial, gen, false);
+                }
+            });
+        });
     });
 }
 
@@ -2296,8 +2337,14 @@ void Dialog::on_useSingleModeCheck_clicked()
 void Dialog::on_serialBox_currentIndexChanged(const QString &arg1)
 {
     ui->userNameEdt->setText(Config::getInstance().getNickName(arg1));
-    // 选中设备后自动获取可连接的无线 ip:port 填入无线输入框
-    autoFillWirelessAddr(arg1);
+    // 选中 USB 设备后自动获取/开启无线调试并填入无线输入框；
+    // 选中无线设备时清空输入框。设备列表定时刷新不改变选中项时不会走到这里，
+    // 这里再加去重，避免来回切换/恢复选中项造成重复 adb 查询。
+    const QString s = arg1.trimmed();
+    if (!s.isEmpty() && s != m_lastWirelessAddrSerial) {
+        m_lastWirelessAddrSerial = s;
+        autoFillWirelessAddr(s);
+    }
 }
 
 quint32 Dialog::getBitRate()

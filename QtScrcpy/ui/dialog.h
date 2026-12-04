@@ -10,6 +10,8 @@
 #include <QTimer>
 #include <QMap>
 #include <QSet>
+#include <QRegularExpression>
+#include <QString>
 
 
 #include "adbprocess.h"
@@ -39,6 +41,56 @@ class Dialog : public QWidget
 public:
     explicit Dialog(QWidget *parent = 0);
     ~Dialog();
+
+    // 无线地址探测结果；纯函数，供代码级测试直接使用，不依赖设备连接。
+    struct WirelessProbeResult
+    {
+        QString ip;
+        QString port;
+        bool enabled = false;
+    };
+
+    static bool isWirelessDeviceSerial(const QString &serial)
+    {
+        // 无线设备 serial 形如 192.168.1.10:5555；USB serial 不带冒号。
+        return serial.contains(QLatin1Char(':'));
+    }
+
+    static WirelessProbeResult parseWirelessProbeOutput(const QString &out)
+    {
+        WirelessProbeResult result;
+        QString text = out;
+        text.remove(QLatin1Char('\r'));
+        static const QString enabledMark = QStringLiteral("__ENABLED__");
+        static const QString tlsMark = QStringLiteral("__TLS__");
+        const int enabledPos = text.indexOf(enabledMark);
+        const int tlsPos = text.indexOf(tlsMark);
+        if (enabledPos < 0 || tlsPos < 0 || tlsPos < enabledPos + enabledMark.size()) {
+            return result;
+        }
+
+        const QString enabled = text.left(enabledPos).trimmed();
+        const QString tlsPort = text.mid(enabledPos + enabledMark.size(),
+                                         tlsPos - enabledPos - enabledMark.size()).trimmed();
+        const QString ipPart = text.mid(tlsPos + tlsMark.size());
+        result.enabled = (enabled == QLatin1String("1"));
+        // 只认真正开启的无线调试端口；旧 tcpip 端口（service.adb.tcp.port）不能再兜底。
+        if (!result.enabled || tlsPort.toInt() <= 0) {
+            return result;
+        }
+        result.port = tlsPort;
+
+        static const QRegularExpression rx(QStringLiteral("inet (\\d+\\.\\d+\\.\\d+\\.\\d+)"));
+        QRegularExpressionMatchIterator it = rx.globalMatch(ipPart);
+        while (it.hasNext()) {
+            const QString cand = it.next().captured(1);
+            if (cand != QLatin1String("127.0.0.1")) {
+                result.ip = cand;
+                break;
+            }
+        }
+        return result;
+    }
 
     void outLog(const QString &log, bool newLine = true);
     bool filterLog(const QString &log);
@@ -129,8 +181,10 @@ private:
     quint16 wirelessConnectPort() const;
     void applyWirelessTargetToUi(const QString &ip, quint16 connectPort, quint16 pairPort);
     void updateWirelessControls();
-    // 选中设备后自动获取可连接的无线 ip:port 并填入无线输入框
+    // 选中 USB 设备后自动获取/开启无线调试并填入 ip:port；选中无线设备时清空输入框
     void autoFillWirelessAddr(const QString &serial);
+    void clearWirelessAddrInputs();
+    void probeUsbWirelessAddr(const QString &serial, int gen, bool allowEnable);
 
     void showPortEditMenu(const QPoint &pos);
     void syncPresetLevelToUi();
@@ -203,6 +257,7 @@ private:
     QPointer<PresetConfigDialog> m_presetDialog;
     QPushButton *m_fileManagerBtn = nullptr;
     int m_wirelessAddrGen = 0; // 自动取无线地址的请求序号：切换设备后丢弃过期结果
+    QString m_lastWirelessAddrSerial; // 上一次已自动取过无线地址的设备，避免重复查询
     // 每台设备一个独立文件管理窗口
     QMap<QString, QPointer<FileManagerWindow>> m_fileWindows;
 };

@@ -772,8 +772,24 @@
         <translation>不限</translation>
     </message>
     <message>
-        <source>未获取到 %1 的无线地址：设备未开启无线调试（或不在 tcpip 模式）</source>
-        <translation>未获取到 %1 的无线地址：设备未开启无线调试（或不在 tcpip 模式）</translation>
+        <source>无线设备 %1：已清空无线地址输入框</source>
+        <translation>无线设备 %1：已清空无线地址输入框</translation>
+    </message>
+    <message>
+        <source>未获取到 %1 的无线地址，正在尝试开启无线调试…</source>
+        <translation>未获取到 %1 的无线地址，正在尝试开启无线调试…</translation>
+    </message>
+    <message>
+        <source>无法开启 %1 的无线调试，已清空无线地址输入框</source>
+        <translation>无法开启 %1 的无线调试，已清空无线地址输入框</translation>
+    </message>
+    <message>
+        <source>已开启 %1 的无线调试，正在重新获取无线地址…</source>
+        <translation>已开启 %1 的无线调试，正在重新获取无线地址…</translation>
+    </message>
+    <message>
+        <source>未获取到 %1 的无线地址，已清空输入框</source>
+        <translation>未获取到 %1 的无线地址，已清空输入框</translation>
     </message>
     <message>
         <source>已获取 %1 的无线地址 %2:%3</source>

@@ -772,8 +772,24 @@
         <translation>unlimited</translation>
     </message>
     <message>
-        <source>未获取到 %1 的无线地址：设备未开启无线调试（或不在 tcpip 模式）</source>
-        <translation>No wireless address obtained for %1: wireless debugging is off (or not in tcpip mode)</translation>
+        <source>无线设备 %1：已清空无线地址输入框</source>
+        <translation>Wireless device %1: cleared the wireless address fields</translation>
+    </message>
+    <message>
+        <source>未获取到 %1 的无线地址，正在尝试开启无线调试…</source>
+        <translation>No wireless address obtained for %1; trying to enable wireless debugging...</translation>
+    </message>
+    <message>
+        <source>无法开启 %1 的无线调试，已清空无线地址输入框</source>
+        <translation>Could not enable wireless debugging for %1; cleared the wireless address fields</translation>
+    </message>
+    <message>
+        <source>已开启 %1 的无线调试，正在重新获取无线地址…</source>
+        <translation>Enabled wireless debugging for %1; retrying wireless address lookup...</translation>
+    </message>
+    <message>
+        <source>未获取到 %1 的无线地址，已清空输入框</source>
+        <translation>No wireless address obtained for %1; cleared the fields</translation>
     </message>
     <message>
         <source>已获取 %1 的无线地址 %2:%3</source>
